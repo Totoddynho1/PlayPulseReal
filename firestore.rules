@@ -1,0 +1,320 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidPrivateUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 32 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             data.avatarColorIndex is int && data.avatarColorIndex >= 0 && data.avatarColorIndex <= 10 &&
+             data.visibility == 'public' &&
+             data.postsCount is int && data.postsCount >= 0 &&
+             data.totalHighScore is int && data.totalHighScore >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserPostRef(data, userId, postId) {
+      return data.userId == userId &&
+             data.postId == postId &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserJoinedChannelRef(data, userId, channelId) {
+      return data.userId == userId &&
+             data.channelId == channelId &&
+             isValidTimestamp(data.joinedAt);
+    }
+
+    function isValidPost(data) {
+      return data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 32 &&
+             data.channelId is string && data.channelId.size() >= 1 && data.channelId.size() <= 128 &&
+             data.channelSlug is string && data.channelSlug.size() >= 2 && data.channelSlug.size() <= 32 &&
+             data.mediaType in ['GAME', 'VIDEO', 'IMAGE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.caption is string && data.caption.size() <= 400 &&
+             data.visibility in ['public', 'private'] &&
+             (!('gameType' in data) || data.gameType in ['PULSE_DASH', 'BRICK_BLITZ', 'REFLEX_GRID', 'ORBIT_HOP']) &&
+             (!('gameDifficulty' in data) || (data.gameDifficulty is int && data.gameDifficulty >= 1 && data.gameDifficulty <= 3)) &&
+             (!('gameAccentIndex' in data) || (data.gameAccentIndex is int && data.gameAccentIndex >= 0 && data.gameAccentIndex <= 5)) &&
+             (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 1000)) &&
+             (!('imageData' in data) || (data.imageData is string && data.imageData.size() <= 350000)) &&
+             data.likesCount is int && data.likesCount >= 0 &&
+             data.commentsCount is int && data.commentsCount >= 0 &&
+             data.playsCount is int && data.playsCount >= 0 &&
+             data.highScore is int && data.highScore >= 0 &&
+             (!('topScorerName' in data) || (data.topScorerName is string && data.topScorerName.size() <= 60)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComment(data) {
+      return data.postId is string && data.postId.size() >= 1 && data.postId.size() <= 128 &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 32 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 300 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidChannel(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 50 &&
+             data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 32 &&
+             data.description is string && data.description.size() <= 280 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 30 &&
+             data.accentIndex is int && data.accentIndex >= 0 && data.accentIndex <= 5 &&
+             data.visibility == 'public' &&
+             data.membersCount is int && data.membersCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChannelMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.channelId is string && data.channelId.size() >= 1 && data.channelId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 32 &&
+             isValidTimestamp(data.joinedAt);
+    }
+
+    function isValidChannelMessage(data) {
+      return data.channelId is string && data.channelId.size() >= 1 && data.channelId.size() <= 128 &&
+             data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 32 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+             data.messageType in ['TEXT', 'CHALLENGE'] &&
+             (!('linkedPostId' in data) || (data.linkedPostId is string && data.linkedPostId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- Private User Document & User-Scoped Subcollections ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+                       isValidPrivateUser(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPrivateUser(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /bookmarks/{postId} {
+        allow get: if isOwner(userId) && isValidId(postId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(postId) &&
+                         incoming().keys().hasAll(['userId', 'postId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'postId', 'createdAt']) &&
+                         isValidUserPostRef(incoming(), userId, postId) &&
+                         exists(/databases/$(database)/documents/posts/$(postId));
+        allow delete: if isOwner(userId) && isValidId(postId);
+      }
+
+      match /liked_posts/{postId} {
+        allow get: if isOwner(userId) && isValidId(postId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(postId) &&
+                         incoming().keys().hasAll(['userId', 'postId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'postId', 'createdAt']) &&
+                         isValidUserPostRef(incoming(), userId, postId) &&
+                         exists(/databases/$(database)/documents/posts/$(postId));
+        allow delete: if isOwner(userId) && isValidId(postId);
+      }
+
+      match /joined_channels/{channelId} {
+        allow get: if isOwner(userId) && isValidId(channelId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(channelId) &&
+                         incoming().keys().hasAll(['userId', 'channelId', 'joinedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'channelId', 'joinedAt']) &&
+                         isValidUserJoinedChannelRef(incoming(), userId, channelId) &&
+                         exists(/databases/$(database)/documents/channels/$(channelId));
+        allow delete: if isOwner(userId) && isValidId(channelId);
+      }
+    }
+
+    // --- Public Profiles (No PII) ---
+    match /public_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && (resource.data.visibility == 'public' || resource.data.userId == request.auth.uid);
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'handle', 'avatarColorIndex', 'visibility', 'postsCount', 'totalHighScore', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'handle', 'bio', 'avatarColorIndex', 'visibility', 'postsCount', 'totalHighScore', 'createdAt', 'updatedAt']) &&
+                       isValidPublicProfile(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPublicProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'avatarColorIndex', 'postsCount', 'totalHighScore', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- Feed Posts (Games, Videos, Images) ---
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (existing().visibility == 'public' || existing().authorId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.visibility == 'public' || resource.data.authorId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidPost(incoming()) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'authorHandle', 'channelId', 'channelSlug', 'mediaType', 'title', 'caption', 'visibility', 'likesCount', 'commentsCount', 'playsCount', 'highScore', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorHandle', 'channelId', 'channelSlug', 'mediaType', 'title', 'caption', 'visibility', 'gameType', 'gameDifficulty', 'gameAccentIndex', 'mediaUrl', 'imageData', 'likesCount', 'commentsCount', 'playsCount', 'highScore', 'topScorerName', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().mediaType == existing().mediaType &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Author edits post details
+                         (existing().authorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'visibility', 'channelId', 'channelSlug', 'updatedAt'])) ||
+                         // Action 2: Any signed-in user toggles like count
+                         (existing().visibility == 'public' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                          (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)) ||
+                         // Action 3: Any signed-in user increments comment count
+                         (existing().visibility == 'public' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+                          incoming().commentsCount == existing().commentsCount + 1) ||
+                         // Action 4: Any signed-in user records a play / new high score
+                         (existing().visibility == 'public' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['playsCount', 'highScore', 'topScorerName', 'updatedAt']) &&
+                          incoming().playsCount == existing().playsCount + 1 &&
+                          incoming().highScore >= existing().highScore)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && existing().authorId == request.auth.uid;
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(postId) && isValidId(commentId) && existing().postId == postId;
+        allow list: if isSignedIn() && resource.data.postId == postId;
+        allow create: if isSignedIn() &&
+                         isValidId(postId) &&
+                         isValidId(commentId) &&
+                         isValidComment(incoming()) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().postId == postId &&
+                         incoming().keys().hasAll(['postId', 'authorId', 'authorName', 'authorHandle', 'body', 'createdAt']) &&
+                         incoming().keys().hasOnly(['postId', 'authorId', 'authorName', 'authorHandle', 'body', 'createdAt']) &&
+                         exists(/databases/$(database)/documents/posts/$(postId));
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(commentId) && existing().authorId == request.auth.uid;
+      }
+    }
+
+    // --- Community Channels ---
+    match /channels/{channelId} {
+      allow get: if isSignedIn() && isValidId(channelId) && (existing().visibility == 'public' || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(channelId) &&
+                       isValidChannel(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerId', 'name', 'slug', 'description', 'category', 'accentIndex', 'visibility', 'membersCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'name', 'slug', 'description', 'category', 'accentIndex', 'visibility', 'membersCount', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(channelId) &&
+                       isValidChannel(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Owner updates channel metadata
+                         (existing().ownerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'accentIndex', 'updatedAt'])) ||
+                         // Action 2: User joins or leaves channel (updates membersCount by 1)
+                         (existing().visibility == 'public' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['membersCount', 'updatedAt']) &&
+                          (incoming().membersCount == existing().membersCount + 1 || incoming().membersCount == existing().membersCount - 1))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(channelId) && existing().ownerId == request.auth.uid;
+
+      match /members/{userId} {
+        allow get: if isSignedIn() && isValidId(channelId) && isValidId(userId) && (request.auth.uid == userId || existing().channelId == channelId);
+        allow list: if isSignedIn() && resource.data.channelId == channelId;
+        allow create: if isOwner(userId) &&
+                         isValidId(channelId) &&
+                         isValidId(userId) &&
+                         isValidChannelMember(incoming()) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().channelId == channelId &&
+                         incoming().keys().hasAll(['userId', 'channelId', 'displayName', 'handle', 'joinedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'channelId', 'displayName', 'handle', 'joinedAt']) &&
+                         exists(/databases/$(database)/documents/channels/$(channelId));
+        allow delete: if isOwner(userId) && isValidId(channelId) && isValidId(userId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(channelId) && isValidId(messageId) && existing().channelId == channelId;
+        allow list: if isSignedIn() && resource.data.channelId == channelId;
+        allow create: if isSignedIn() &&
+                         isValidId(channelId) &&
+                         isValidId(messageId) &&
+                         isValidChannelMessage(incoming()) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().channelId == channelId &&
+                         incoming().keys().hasAll(['channelId', 'authorId', 'authorName', 'authorHandle', 'body', 'messageType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['channelId', 'authorId', 'authorName', 'authorHandle', 'body', 'messageType', 'linkedPostId', 'createdAt']) &&
+                         exists(/databases/$(database)/documents/channels/$(channelId));
+        allow delete: if isSignedIn() && isValidId(channelId) && isValidId(messageId) && existing().authorId == request.auth.uid;
+      }
+    }
+  }
+}

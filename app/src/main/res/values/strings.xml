@@ -1,0 +1,49 @@
+<resources>
+    <string name="app_name">PlayPulse</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_badge_live">ARCADE FEED LIVE</string>
+    <string name="auth_headline">Swipe playable games, clips &amp; creator channels.</string>
+    <string name="auth_feature_games_title">Playable For You Feed</string>
+    <string name="auth_feature_games_desc">Jump straight into 60fps mini-games and beat community high scores.</string>
+    <string name="auth_feature_media_title">Share Clips &amp; Game Art</string>
+    <string name="auth_feature_media_desc">Post gameplay videos, screenshots, and custom game challenges.</string>
+    <string name="auth_feature_channels_title">Community Channels</string>
+    <string name="auth_feature_channels_desc">Join creator lounges, chat live, and climb channel leaderboards.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_checking_session">Checking session...</string>
+    <string name="auth_signing_in">Signing in...</string>
+    <string name="auth_footer_note">Powered by Google Sign-In &amp; Cloud Sync</string>
+
+    <!-- Feed & Games -->
+    <string name="feed_loading">Loading For You feed...</string>
+    <string name="feed_empty_hint">Be the first to publish a game, clip, or screenshot here.</string>
+    <string name="action_play_now">Play Now</string>
+    <string name="action_create_post">Create Post</string>
+    <string name="action_publish_feed">Publish to For You</string>
+    <string name="comments_empty">No comments yet. Drop the first reaction!</string>
+    <string name="comments_hint">Add a comment...</string>
+
+    <!-- Channels & Studio & Profile -->
+    <string name="channels_title">Community Channels</string>
+    <string name="channels_subtitle">Join creator lounges, chat, and compete</string>
+    <string name="create_title">Creator Studio</string>
+    <string name="create_subtitle">Publish a playable game, video clip, or image post</string>
+    <string name="profile_title">Creator Profile</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_auth_hero">PlayPulse neon arcade illustration</string>
+    <string name="cd_channels_banner">Community channels neon banner</string>
+    <string name="cd_like_post">Like post</string>
+    <string name="cd_open_comments">Open comments</string>
+    <string name="cd_bookmark_post">Bookmark post</string>
+    <string name="cd_send_comment">Send comment</string>
+    <string name="cd_resume_video">Resume video</string>
+    <string name="cd_exit_game">Exit game</string>
+    <string name="cd_create_channel">Create community channel</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_edit_profile">Edit profile</string>
+    <string name="cd_sign_out">Sign out</string>
+    <string name="cd_delete_post">Delete post</string>
+</resources>

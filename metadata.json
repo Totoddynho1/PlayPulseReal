@@ -1,0 +1,6 @@
+{
+  "name": "PlayPulse",
+  "description": "Short-form playable games, clips, images, and creator community channels.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
